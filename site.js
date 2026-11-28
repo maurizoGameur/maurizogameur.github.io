@@ -39,6 +39,8 @@ function setMode(isLive){
 
   if(offlineArea) offlineArea.style.display = isLive ? "none" : "block";
   if(liveArea) liveArea.style.display = isLive ? "block" : "none";
+
+  updateNowPlaying(isLive);
 }
 
 async function checkMyLive(){
@@ -130,3 +132,43 @@ function makeSparks(){
 }
 checkDiscord();
 makeSparks();
+
+/* ===== Jeu en cours (Twitch) ou dernier jeu joué (jeu.txt) ===== */
+async function getTwitchGame(channel){
+  const url = "https://api.allorigins.win/raw?url=" +
+    encodeURIComponent("https://decapi.me/twitch/game/" + channel) + "&_=" + Date.now();
+  const res = await fetch(url, { cache: "no-store" });
+  const txt = (await res.text()).trim();
+  const low = txt.toLowerCase();
+  if(!txt || low.includes("error") || low.includes("not found")) return "";
+  return txt;
+}
+
+async function getLastGame(){
+  const res = await fetch("./jeu.txt?_=" + Date.now(), { cache: "no-store" });
+  if(!res.ok) return "";
+  return (await res.text()).trim().split("\n")[0].trim();
+}
+
+async function updateNowPlaying(isLive){
+  const el = document.querySelector("[data-now]");
+  if(!el) return;
+  let label = "", game = "";
+  try{
+    if(isLive){
+      game = await getTwitchGame(CHANNEL);
+      label = "🔴 En direct : ";
+    }
+    if(!game){
+      game = await getLastGame();
+      label = "🎮 Dernier jeu joué : ";
+    }
+  }catch(e){ /* on garde ce qu'on a */ }
+
+  if(!game){ el.hidden = true; return; }
+  el.textContent = label;
+  const b = document.createElement("b");
+  b.textContent = game;
+  el.appendChild(b);
+  el.hidden = false;
+}
